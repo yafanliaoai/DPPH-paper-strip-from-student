@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DPPH 試紙抗氧化分析 App (ISO 17025 Compliance)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @media print {
+            .no-print { display: none; }
+            body { background: white; }
+            .card { box-shadow: none; border: 1px solid #ccc; }
+        }
+        .lab-preview {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 1px solid #ddd;
+            display: inline-block;
+            vertical-align: middle;
+        }
+        input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+
+    <nav class="bg-blue-900 text-white p-4 shadow-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                </svg>
+                DPPH 試紙法分析系統
+            </h1>
+            <span class="text-xs bg-blue-800 px-2 py-1 rounded border border-blue-600">Ver 1.6 (支援 CSV 導出)</span>
+        </div>
+    </nav>
+
+    <div class="container mx-auto p-4 max-w-6xl">
+        
+        <!-- 操作按鈕區 -->
+        <div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 mb-6">
+            <div class="flex justify-between items-start mb-4">
+                <h2 class="text-lg font-bold text-slate-700">實驗控制面板</h2>
+                <span class="text-xs text-slate-400">ISO 17025 數據處理準則</span>
+            </div>
+            <div class="flex flex-wrap gap-3 no-print">
+                <button onclick="calculateAll()" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md shadow-md font-bold transition flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                    </svg>
+                    執行計算與更新
+                </button>
+
+                <button onclick="addNewSample()" class="px-6 py-2 bg-slate-800 hover:bg-black text-white rounded-md shadow-md font-bold transition flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+                    </svg>
+                    增加樣品
+                </button>
+
+                <button onclick="exportToCSV()" class="px-6 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-md shadow-sm font-bold transition flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
+                    </svg>
+                    導出 CSV 數據
+                </button>
+
+                <button onclick="resetToDefault()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-md transition text-sm">
+                    恢復預設
+                </button>
+
+                <button onclick="window.print()" class="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md shadow-md font-bold transition flex items-center gap-2 ml-auto">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M5 4v3H4a2 2 0 00-2 2v3a2 2 0 002 2h1v2a2 2 0 002 2h6a2 2 0 002-2v-2h1a2 2 0 002-2V9a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm8 0H7v3h6V4zm0 8H7v4h6v-4z" clip-rule="evenodd" />
+                    </svg>
+                    列印報告
+                </button>
+            </div>
+        </div>
+
+        <!-- 計算公式說明區 -->
+        <div class="bg-blue-50 p-6 rounded-lg border border-blue-100 mb-6">
+            <h3 class="font-bold text-blue-900 mb-4 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                計算方法與公式說明
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                <div class="bg-white p-5 rounded-lg border border-blue-200 shadow-sm">
+                    <p class="font-bold text-blue-800 mb-3 border-l-4 border-blue-500 pl-2">步驟 1. 原始色差值 (ΔE)</p>
+                    <div class="bg-slate-50 p-3 rounded font-mono text-center mb-3 text-base">
+                        ΔE = √[ (L1-L2)² + (a1-a2)² + (b1-b2)² ]
+                    </div>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        說明：計算待測樣品與「DPPH 紫色組」之間的歐幾里得距離。ΔE 愈大表示褪色程度愈高，抗氧化力愈強。
+                    </p>
+                </div>
+                <div class="bg-white p-5 rounded-lg border border-blue-200 shadow-sm">
+                    <p class="font-bold text-blue-800 mb-3 border-l-4 border-blue-500 pl-2">步驟 2. 校正與清除率計算</p>
+                    <div class="space-y-3 font-mono">
+                        <div class="bg-slate-50 p-2 rounded text-xs">
+                            <span class="text-blue-600">校正 ΔE</span> = 樣品 ΔE / 試紙空白平均 ΔE
+                        </div>
+                        <div class="bg-yellow-50 p-2 rounded text-xs font-bold border border-yellow-200">
+                            <span class="text-amber-700">清除率 (%)</span> = (樣品校正 ΔE / Vit C 基準 ΔE) × 100
+                        </div>
+                    </div>
+                    <p class="text-[11px] mt-3 text-slate-400 italic">
+                        * 校正目的：排除試紙背景色差、掃描儀光源對測量結果的干擾。
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 數據輸入表格 -->
+        <div class="bg-white rounded-lg shadow-md border border-slate-200 overflow-hidden mb-6">
+            <div class="p-4 bg-slate-100 border-b border-slate-200 flex justify-between items-center">
+                <h3 class="font-bold text-slate-700 flex items-center gap-2 text-sm uppercase">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 002-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                    </svg>
+                    實驗數據錄入 (Raw Data Input)
+                </h3>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-slate-700 uppercase bg-slate-50 border-b">
+                        <tr>
+                            <th class="px-4 py-3 w-10 text-center">色塊</th>
+                            <th class="px-4 py-3 min-w-[150px]">樣品名稱</th>
+                            <th class="px-4 py-3 w-28 text-center">濃度 (mg/mL)</th>
+                            <th class="px-2 py-3 w-20 text-center">L*</th>
+                            <th class="px-2 py-3 w-20 text-center">a*</th>
+                            <th class="px-2 py-3 w-20 text-center">b*</th>
+                            <th class="px-4 py-3 bg-blue-50 text-center text-blue-700">校正 ΔE</th>
+                            <th class="px-4 py-3 bg-yellow-50 font-bold text-center text-amber-700">清除率 %</th>
+                            <th class="px-4 py-3 text-center no-print w-16">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 統計摘要 -->
+            <div class="bg-white p-6 rounded-lg shadow-md border border-slate-200">
+                <h3 class="font-bold text-slate-700 mb-4 border-b pb-2 flex items-center gap-2 text-sm uppercase tracking-wider">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-amber-500" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                    </svg>
+                    品質控制數據 (QC Summary)
+                </h3>
+                <div class="space-y-4 text-sm">
+                    <div class="flex justify-between border-b border-dashed pb-2">
+                        <span class="text-slate-600">紫色對照組平均 (Control Lab):</span>
+                        <span class="font-mono font-bold text-purple-700" id="refLabDisplay">--</span>
+                    </div>
+                    <div class="flex justify-between border-b border-dashed pb-2">
+                        <span class="text-slate-600">空白組平均 ΔE (校正係數分母):</span>
+                        <span class="font-mono font-bold" id="blankDeltaEDisplay">--</span>
+                    </div>
+                    <div class="flex justify-between border-b border-dashed pb-2">
+                        <span class="text-slate-600">維生素 C 100% 基準 ΔE:</span>
+                        <span class="font-mono font-bold text-green-700" id="vitCDeltaEDisplay">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 圖表 -->
+            <div class="bg-white p-6 rounded-lg shadow-md border border-slate-200">
+                <h3 class="font-bold text-slate-700 mb-4 flex items-center gap-2 text-sm uppercase tracking-wider">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-500" viewBox="0 0 20 20" fill="currentColor">
+                        <path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zM8 7a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zM14 4a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z" />
+                    </svg>
+                    抗氧化清除反應曲線圖
+                </h3>
+                <div class="relative h-64 w-full">
+                    <canvas id="resultChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 頁尾查核簽章 -->
+        <div class="mt-8 pt-8 border-t-2 border-slate-300 grid grid-cols-2 gap-8 text-sm text-slate-600 no-print">
+            <div class="border border-slate-200 p-4 rounded bg-white">
+                <p class="mb-8">分析實驗員 (Analyst):</p>
+                <div class="border-b border-slate-400 w-full text-center py-1"></div>
+            </div>
+            <div class="border border-slate-200 p-4 rounded bg-white">
+                <p class="mb-8">覆核審核員 (Reviewer):</p>
+                <div class="border-b border-slate-400 w-full mb-2"></div>
+                <p class="text-[10px] text-slate-400">系統產生報告日期: <span id="reportDate"></span></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始實驗數據清單
+        const initialData = [
+            { id: 1, name: '試紙空白 (前端)', type: 'blank', conc: 0, L: 49.8, a: -1.6, b: 3.2 },
+            { id: 2, name: '試紙空白 (後端)', type: 'blank', conc: 0, L: 49.8, a: -1.6, b: 3.2 },
+            { id: 3, name: 'DPPH 紫色對照組', type: 'control', isRef: true, conc: 0, L: 45.8, a: 2.3, b: 0.8 },
+            { id: 4, name: '樣品 A (0.005)', type: 'sample', conc: 0.005, L: 44.3, a: 2.8, b: 2.3 },
+            { id: 5, name: '樣品 A (0.01)', type: 'sample', conc: 0.01, L: 41.8, a: 2.6, b: 4.1 },
+            { id: 6, name: '樣品 A (0.05)', type: 'sample', conc: 0.05, L: 38.5, a: 2.4, b: 6.7 },
+            { id: 7, name: '維生素 C (0.1)', type: 'standard', conc: 0.1, L: 37.6, a: 2.3, b: 5.4 }
+        ];
+
+        let appData = JSON.parse(JSON.stringify(initialData));
+        let chartInstance = null;
+
+        window.onload = function() {
+            document.getElementById('reportDate').textContent = new Date().toLocaleDateString('zh-TW');
+            renderTable();
+            calculateAll();
+        };
+
+        function resetToDefault() {
+            if(confirm("確定要將數據恢復為初始狀態嗎？")) {
+                appData = JSON.parse(JSON.stringify(initialData));
+                renderTable();
+                calculateAll();
+            }
+        }
+
+        // CSV 導出邏輯
+        function exportToCSV() {
+            // 定義標題列
+            const headers = ["ID", "Name", "Type", "Concentration(mg/mL)", "L*", "a*", "b*", "Corrected DeltaE", "Scavenging(%)"];
+            
+            // 轉換數據行為 CSV 字串
+            const csvRows = appData.map(row => {
+                const scavengingText = row.scavenging !== null ? row.scavenging.toFixed(2) : "N/A";
+                return [
+                    row.id,
+                    `"${row.name}"`, // 名稱加引號防止逗號干擾
+                    row.type,
+                    row.conc,
+                    row.L,
+                    row.a,
+                    row.b,
+                    row.correctedDeltaE.toFixed(4),
+                    scavengingText
+                ].join(",");
+            });
+
+            // 合併標題與數據
+            const csvContent = "\ufeff" + headers.join(",") + "\n" + csvRows.join("\n");
+            
+            // 建立下載連結
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            
+            const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `DPPH_Analysis_Data_${timestamp}.csv`);
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function addNewSample() {
+            const nextId = appData.length > 0 ? Math.max(...appData.map(d => d.id)) + 1 : Date.now();
+            const sampleCount = appData.filter(d => d.type === 'sample').length + 1;
+            
+            appData.push({
+                id: nextId,
+                name: `新樣品組 ${sampleCount}`,
+                type: 'sample',
+                conc: 0,
+                L: 50.0,
+                a: 0.0,
+                b: 0.0
+            });
+            
+            renderTable();
+            calculateAll();
+        }
+
+        function deleteRow(id) {
+            const targetIndex = appData.findIndex(d => d.id === id);
+            if (targetIndex === -1) return;
+
+            const target = appData[targetIndex];
+            if (target.type === 'blank' || target.type === 'control' || target.type === 'standard') {
+                alert("此組別為實驗基準組，無法刪除。");
+                return;
+            }
+
+            if(confirm(`確定要刪除「${target.name}」嗎？`)) {
+                appData.splice(targetIndex, 1);
+                renderTable();
+                calculateAll();
+            }
+        }
+
+        function updateCellValue(id, field, value) {
+            const row = appData.find(d => d.id === id);
+            if (!row) return;
+
+            if (field === 'name') {
+                row.name = value;
+            } else {
+                row[field] = parseFloat(value) || 0;
+            }
+
+            const idx = appData.findIndex(d => d.id === id);
+            const preview = document.getElementById(`preview-${idx}`);
+            if(preview) {
+                preview.style.backgroundColor = `lab(${row.L}% ${row.a} ${row.b})`;
+            }
+        }
+
+        function calculateDeltaE(L1, a1, b1, L2, a2, b2) {
+            return Math.sqrt(Math.pow(L1-L2, 2) + Math.pow(a1-a2, 2) + Math.pow(b1-b2, 2));
+        }
+
+        function calculateAll() {
+            const refRow = appData.find(d => d.isRef);
+            if (!refRow) return;
+
+            document.getElementById('refLabDisplay').textContent = `L:${refRow.L}, a:${refRow.a}, b:${refRow.b}`;
+
+            appData.forEach(row => {
+                row.rawDeltaE = calculateDeltaE(row.L, row.a, row.b, refRow.L, refRow.a, refRow.b);
+            });
+
+            const blanks = appData.filter(d => d.type === 'blank');
+            const avgBlankDeltaE = blanks.length > 0 
+                ? blanks.reduce((sum, b) => sum + b.rawDeltaE, 0) / blanks.length 
+                : 1;
+            document.getElementById('blankDeltaEDisplay').textContent = avgBlankDeltaE.toFixed(3);
+
+            appData.forEach(row => {
+                row.correctedDeltaE = row.rawDeltaE / avgBlankDeltaE;
+            });
+
+            const stdRow = appData.find(d => d.type === 'standard');
+            const stdVal = stdRow ? stdRow.correctedDeltaE : 1;
+            document.getElementById('vitCDeltaEDisplay').textContent = stdVal.toFixed(3);
+
+            appData.forEach(row => {
+                if (row.type === 'blank') {
+                    row.scavenging = null;
+                } else if (row.type === 'control') {
+                    row.scavenging = 0;
+                } else {
+                    row.scavenging = (row.correctedDeltaE / stdVal) * 100;
+                }
+            });
+
+            updateDisplayUI();
+            updateChart();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('dataTableBody');
+            tbody.innerHTML = '';
+
+            appData.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b hover:bg-slate-50 transition";
+                
+                const isFixed = row.type === 'blank' || row.type === 'control' || row.type === 'standard';
+                const inputStyle = "w-full p-1 text-center border rounded bg-white focus:bg-blue-50 transition";
+
+                tr.innerHTML = `
+                    <td class="px-4 py-2 text-center">
+                        <div id="preview-${index}" class="lab-preview shadow-sm" style="background-color: lab(${row.L}% ${row.a} ${row.b})"></div>
+                    </td>
+                    <td class="px-2 py-2">
+                        <input type="text" value="${row.name}" class="${inputStyle} text-left px-2" 
+                            onchange="updateCellValue(${row.id}, 'name', this.value)">
+                    </td>
+                    <td class="px-2 py-2">
+                        <input type="number" step="0.001" value="${row.conc}" 
+                            class="${inputStyle} ${row.type==='blank'||row.type==='control'?'bg-slate-100 cursor-not-allowed text-slate-400':''}" 
+                            ${row.type==='blank'||row.type==='control'?'disabled':''}
+                            onchange="updateCellValue(${row.id}, 'conc', this.value)">
+                    </td>
+                    <td class="px-1 py-2">
+                        <input type="number" step="0.1" value="${row.L}" class="${inputStyle}" onchange="updateCellValue(${row.id}, 'L', this.value)">
+                    </td>
+                    <td class="px-1 py-2">
+                        <input type="number" step="0.1" value="${row.a}" class="${inputStyle}" onchange="updateCellValue(${row.id}, 'a', this.value)">
+                    </td>
+                    <td class="px-1 py-2">
+                        <input type="number" step="0.1" value="${row.b}" class="${inputStyle}" onchange="updateCellValue(${row.id}, 'b', this.value)">
+                    </td>
+                    <td class="px-4 py-2 text-center font-mono text-blue-600 font-bold" id="corr-display-${row.id}">--</td>
+                    <td class="px-4 py-2 text-center font-bold" id="pct-display-${row.id}">--</td>
+                    <td class="px-4 py-2 text-center no-print">
+                        ${isFixed ? 
+                            `<span class="text-slate-300">🔒</span>` : 
+                            `<button onclick="deleteRow(${row.id})" class="text-red-500 hover:text-red-700 transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>`
+                        }
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateDisplayUI() {
+            appData.forEach(row => {
+                const corrEl = document.getElementById(`corr-display-${row.id}`);
+                const pctEl = document.getElementById(`pct-display-${row.id}`);
+                
+                if (corrEl) corrEl.textContent = row.correctedDeltaE.toFixed(3);
+                if (pctEl) {
+                    if (row.scavenging === null) {
+                        pctEl.textContent = "-";
+                        pctEl.className = "px-4 py-2 text-center text-slate-300";
+                    } else {
+                        pctEl.textContent = row.scavenging.toFixed(1) + "%";
+                        pctEl.className = `px-4 py-2 text-center font-bold ${row.scavenging > 50 ? 'text-green-600' : 'text-slate-700'}`;
+                    }
+                }
+            });
+        }
+
+        function updateChart() {
+            const ctx = document.getElementById('resultChart').getContext('2d');
+            const samples = appData.filter(d => d.type === 'sample' || d.type === 'standard')
+                                   .sort((a, b) => a.conc - b.conc);
+            
+            const labels = samples.map(d => d.name);
+            const values = samples.map(d => d.scavenging);
+
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '抗氧化清除率 (%)',
+                        data: values,
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                        borderWidth: 3,
+                        pointRadius: 6,
+                        pointBackgroundColor: '#2563eb',
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, max: 115, title: { display: true, text: 'Scavenging (%)' } },
+                        x: { title: { display: true, text: '實驗組別' } }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
